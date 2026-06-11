@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARXML Diff Tool</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f5f5f5;
+    color: #222;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-size: 13px;
+  }
+
+  /* HEADER */
+  .header {
+    background: #fff;
+    border-bottom: 1px solid #ddd;
+    padding: 0 16px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1a1a1a;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  .logo span { color: #2563eb; }
+
+  .header-sep { width: 1px; height: 24px; background: #e0e0e0; }
+  .header-spacer { flex: 1; }
+
+  .opt-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .check-opt {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: #555;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .check-opt input { cursor: pointer; accent-color: #2563eb; }
+  .check-opt:hover { color: #222; }
+
+  .view-group {
+    display: flex;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .view-btn {
+    font-size: 12px;
+    color: #555;
+    background: #fff;
+    border: none;
+    border-right: 1px solid #ccc;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .view-btn:last-child { border-right: none; }
+  .view-btn:hover { background: #f0f0f0; }
+  .view-btn.active { background: #2563eb; color: #fff; }
+
+  .nav-btn {
+    font-size: 12px;
+    color: #444;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: background 0.1s;
+    white-space: nowrap;
+  }
+
+  .nav-btn:hover:not(:disabled) { background: #f0f0f0; }
+  .nav-btn:disabled { opacity: 0.4; cursor: default; }
+
+  .legend-btn {
+    font-size: 12px;
+    color: #555;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.1s;
+  }
+  .legend-btn:hover { background: #eff6ff; color: #2563eb; border-color: #bfdbfe; }
+
+  /* LEGEND MODAL */
+  .legend-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.25);
+    z-index: 100;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 56px;
+  }
+  .legend-overlay.open { display: flex; }
+
+  .legend-box {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    width: 640px;
+    max-height: 82vh;
+    overflow-y: auto;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.13);
+  }
+
+  .legend-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 18px;
+    border-bottom: 1px solid #e5e7eb;
+    position: sticky;
+    top: 0;
+    background: #fff;
+    z-index: 1;
+  }
+  .legend-header h2 { font-size: 14px; font-weight: 700; color: #111; }
+  .legend-header p  { font-size: 11px; color: #888; margin-top: 1px; }
+
+  .legend-close {
+    font-size: 20px; color: #999; background: none;
+    border: none; cursor: pointer; padding: 0 4px; line-height: 1;
+  }
+  .legend-close:hover { color: #222; }
+
+  .legend-body { padding: 18px; display: flex; flex-direction: column; gap: 22px; }
+
+  .leg-section-title {
+    font-size: 11px; font-weight: 700; color: #888;
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;
+    padding-bottom: 5px; border-bottom: 1px solid #f0f0f0;
+  }
+
+  /* mini diff rows */
+  .leg-row {
+    display: flex; align-items: stretch;
+    border: 1px solid #e5e7eb; border-radius: 4px;
+    overflow: hidden; margin-bottom: 6px;
+    font-family: 'Consolas','Courier New',monospace; font-size: 12px;
+  }
+  .leg-gutter {
+    width: 30px; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+  }
+  .leg-lineno {
+    width: 36px; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: flex-end;
+    padding-right: 7px; font-size: 11px;
+    border-right: 1px solid #e5e7eb;
+  }
+  .leg-cell {
+    flex: 1; padding: 5px 10px;
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  }
+  .leg-desc {
+    font-family: 'Segoe UI',sans-serif; font-size: 11px;
+    color: #777; margin-left: 6px; font-style: italic;
+  }
+
+  .leg-row.added    { background: #f0fdf4; }
+  .leg-row.deleted  { background: #fef2f2; }
+  .leg-row.modified { background: #fffbeb; }
+  .leg-row.unchanged{ background: #fff;    }
+  .leg-row.section  { background: #f8fafc; }
+
+  .leg-row.added    .leg-gutter { background:#dcfce7; color:#16a34a; border-right:1px solid #bbf7d0; }
+  .leg-row.deleted  .leg-gutter { background:#fee2e2; color:#dc2626; border-right:1px solid #fecaca; }
+  .leg-row.modified .leg-gutter { background:#fef3c7; color:#d97706; border-right:1px solid #fde68a; }
+  .leg-row.unchanged .leg-gutter{ background:#fafafa; color:#d1d5db; border-right:1px solid #f3f4f6; }
+  .leg-row.section  .leg-gutter { background:#f1f5f9; color:#94a3b8; border-right:1px solid #e2e8f0; }
+
+  .leg-row.added    .leg-lineno { background:#f0fdf4; color:#16a34a; }
+  .leg-row.deleted  .leg-lineno { background:#fef2f2; color:#dc2626; }
+  .leg-row.modified .leg-lineno { background:#fffbeb; color:#d97706; }
+  .leg-row.unchanged .leg-lineno{ background:#fafafa; color:#bbb;    }
+  .leg-row.section  .leg-lineno { background:#f8fafc; color:#94a3b8; }
+
+  .lx-tag  { color: #6b7280; }
+  .lx-name { color: #1d4ed8; font-weight: 600; }
+  .lx-name.add { color: #166534; }
+  .lx-name.del { color: #991b1b; }
+  .lx-name.mod { color: #92400e; }
+  .lx-val  { color: #374151; }
+  .lx-old  { color: #dc2626; text-decoration: line-through; }
+  .lx-new  { color: #16a34a; }
+  .lx-sn   { color: #7c3aed; font-size: 11px; margin-left: 3px; }
+
+  .leg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .leg-pair-label { font-size: 11px; color: #888; font-weight: 600; margin-bottom: 4px; }
+
+  .leg-empty-cell { color: #ddd; font-style: italic; padding: 5px 10px; flex:1; }
+
+  .ignore-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .ignore-table th { text-align:left; padding:6px 10px; background:#f8fafc;
+    border:1px solid #e5e7eb; font-size:11px; color:#555; font-weight:600; }
+  .ignore-table td { padding:6px 10px; border:1px solid #e5e7eb; color:#374151; }
+  .ignore-table td:first-child { font-family:'Consolas',monospace; font-size:11px;
+    color:#dc2626; white-space:nowrap; }
+  .ignore-table tr:nth-child(even) td { background:#fafafa; }
+
+  .how-steps { display:flex; flex-direction:column; gap:8px; }
+  .how-step  { display:flex; gap:12px; align-items:flex-start; }
+  .how-num   { width:22px; height:22px; border-radius:50%; background:#2563eb;
+    color:#fff; font-size:11px; font-weight:700; display:flex;
+    align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; }
+  .how-text  { font-size:12px; color:#374151; line-height:1.6; }
+  .how-text strong { color:#111; }
+
+  /* SUMMARY BAR */
+  .summary-bar {
+    background: #fff;
+    border-bottom: 1px solid #ddd;
+    padding: 6px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-shrink: 0;
+    min-height: 36px;
+  }
+
+  .summary-label {
+    font-size: 11px;
+    color: #888;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid;
+  }
+
+  .stat-chip.added    { color: #166534; background: #f0fdf4; border-color: #bbf7d0; }
+  .stat-chip.deleted  { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+  .stat-chip.modified { color: #92400e; background: #fffbeb; border-color: #fde68a; }
+  .stat-chip.unchanged{ color: #6b7280; background: #f9fafb; border-color: #e5e7eb; }
+
+  .stat-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .stat-dot.added    { background: #22c55e; }
+  .stat-dot.deleted  { background: #ef4444; }
+  .stat-dot.modified { background: #f59e0b; }
+  .stat-dot.unchanged{ background: #9ca3af; }
+
+  .diff-counter {
+    margin-left: auto;
+    font-size: 11px;
+    color: #888;
+  }
+
+  /* FILE PANELS */
+  .panels-wrap {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    background: #fff;
+  }
+
+  .panel + .panel { border-left: 1px solid #ddd; }
+
+  .panel-header {
+    background: #fafafa;
+    border-bottom: 1px solid #e0e0e0;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .version-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    flex-shrink: 0;
+  }
+
+  .version-tag.a { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .version-tag.b { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+
+  .file-label {
+    font-size: 12px;
+    color: #555;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-meta { font-size: 11px; color: #aaa; white-space: nowrap; }
+
+  .upload-btn {
+    font-size: 11px;
+    color: #2563eb;
+    background: #fff;
+    border: 1px solid #bfdbfe;
+    border-radius: 4px;
+    padding: 3px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.1s;
+    flex-shrink: 0;
+  }
+
+  .upload-btn:hover { background: #eff6ff; }
+  input[type=file] { display: none; }
+
+  /* CONTENT */
+  .panel-content {
+    flex: 1;
+    overflow: auto;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    line-height: 1.55;
+    scrollbar-width: thin;
+    scrollbar-color: #ccc transparent;
+  }
+
+  .panel-content::-webkit-scrollbar { width: 6px; height: 6px; }
+  .panel-content::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+  /* LINE NUMBER */
+  .lineno {
+    width: 42px;
+    flex-shrink: 0;
+    text-align: right;
+    padding-right: 8px;
+    font-size: 11px;
+    color: #bbb;
+    border-right: 1px solid #e5e7eb;
+    user-select: none;
+    background: #fafafa;
+    font-family: 'Consolas', 'Courier New', monospace;
+    white-space: nowrap;
+  }
+
+  .diff-row.added    .lineno { background: #f0fdf4; border-color: #bbf7d0; color: #16a34a; }
+  .diff-row.deleted  .lineno { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+  .diff-row.modified .lineno { background: #fffbeb; border-color: #fde68a; color: #d97706; }
+  .diff-row.section  .lineno { background: #f8fafc; border-color: #e2e8f0; color: #94a3b8; }
+  .diff-row.unchanged .lineno { background: #fafafa; border-color: #f3f4f6; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 10px;
+    color: #aaa;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .empty-state .icon { font-size: 36px; opacity: 0.4; }
+  .empty-state .etitle { font-size: 14px; font-weight: 600; color: #888; }
+  .empty-state .esub { font-size: 11px; color: #bbb; line-height: 1.7; max-width: 220px; }
+
+  .drop-zone {
+    border: 1px dashed #ccc;
+    border-radius: 6px;
+    padding: 16px 28px;
+    font-size: 11px;
+    color: #aaa;
+    cursor: pointer;
+    transition: all 0.15s;
+    width: 100%;
+    max-width: 240px;
+    margin-top: 4px;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: #2563eb;
+    color: #2563eb;
+    background: #eff6ff;
+  }
+
+  .drop-zone strong { display: block; font-size: 12px; color: #666; margin-bottom: 2px; }
+
+  /* DIFF ROWS */
+  .diff-row {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid transparent;
+    min-height: 22px;
+  }
+
+  .diff-row:hover { filter: brightness(0.97); }
+
+  .diff-row.added    { background: #f0fdf4; border-bottom-color: #dcfce7; }
+  .diff-row.deleted  { background: #fef2f2; border-bottom-color: #fee2e2; }
+  .diff-row.modified { background: #fffbeb; border-bottom-color: #fef3c7; }
+  .diff-row.unchanged{ background: #fff; border-bottom-color: #f3f4f6; }
+  .diff-row.section  { background: #f8fafc; border-bottom: 1px solid #e2e8f0; cursor: default; }
+
+  .diff-row.current-diff {
+    outline: 2px solid #2563eb;
+    outline-offset: -1px;
+    z-index: 1;
+    position: relative;
+  }
+
+  .gutter {
+    width: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    border-right: 1px solid;
+    user-select: none;
+    color: #aaa;
+  }
+
+  .diff-row.added    .gutter { color: #16a34a; border-color: #bbf7d0; background: #dcfce7; }
+  .diff-row.deleted  .gutter { color: #dc2626; border-color: #fecaca; background: #fee2e2; }
+  .diff-row.modified .gutter { color: #d97706; border-color: #fde68a; background: #fef3c7; }
+  .diff-row.unchanged .gutter { color: #d1d5db; border-color: #f3f4f6; }
+  .diff-row.section  .gutter { color: #94a3b8; border-color: #e2e8f0; }
+
+  .cell {
+    flex: 1;
+    padding: 2px 10px 2px 8px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cell.empty-cell {
+    color: #ddd;
+    font-style: italic;
+  }
+
+  .xml-tag   { color: #6b7280; }
+  .xml-name  { color: #1d4ed8; font-weight: 500; }
+  .xml-val   { color: #374151; }
+  .xml-val.old { color: #dc2626; text-decoration: line-through; }
+  .xml-val.new { color: #16a34a; }
+  .xml-sn    { color: #7c3aed; font-size: 11px; margin-left: 4px; }
+
+  .diff-row.added    .xml-name { color: #166534; }
+  .diff-row.deleted  .xml-name { color: #991b1b; }
+  .diff-row.modified .xml-name { color: #92400e; }
+
+  .section-label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .has-change-badge {
+    font-size: 9px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    border-radius: 3px;
+    padding: 0 5px;
+    font-weight: 600;
+  }
+
+  .section-path {
+    margin-left: auto;
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 400;
+    font-family: 'Consolas', monospace;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .no-diff {
+    padding: 32px;
+    text-align: center;
+    color: #aaa;
+    font-size: 12px;
+  }
+
+  /* HIDDEN RIGHT PANEL in unified mode */
+  .panel.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">ARXML <span>Diff</span> Tool</div>
+  <div class="header-sep"></div>
+
+  <div class="opt-group">
+    <label class="check-opt"><input type="checkbox" id="opt-admin" checked onchange="runDiff()"> Ignore ADMIN-DATA</label>
+    <label class="check-opt"><input type="checkbox" id="opt-uuid"  checked onchange="runDiff()"> Ignore UUID</label>
+    <label class="check-opt"><input type="checkbox" id="opt-ws"    checked onchange="runDiff()"> Ignore Whitespace</label>
+    <label class="check-opt"><input type="checkbox" id="opt-hide"        onchange="runDiff()"> Hide Unchanged</label>
+  </div>
+
+  <div class="header-sep"></div>
+
+  <div class="view-group">
+    <button class="view-btn active" id="btn-side"    onclick="setView('side')">Side by Side</button>
+    <button class="view-btn"        id="btn-unified" onclick="setView('unified')">Unified</button>
+  </div>
+
+  <div class="header-spacer"></div>
+
+  <button class="nav-btn" id="btn-prev" onclick="navigate(-1)" disabled>↑ Prev (P)</button>
+  <button class="nav-btn" id="btn-next" onclick="navigate(1)"  disabled>↓ Next (N)</button>
+  <div class="header-sep"></div>
+  <button class="legend-btn" onclick="document.getElementById('legend-overlay').classList.add('open')">? How to Read</button>
+</div>
+
+<!-- LEGEND MODAL -->
+<div class="legend-overlay" id="legend-overlay" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="legend-box">
+    <div class="legend-header">
+      <div>
+        <h2>How to Read the Diff</h2>
+        <p>What each colour, symbol and column means</p>
+      </div>
+      <button class="legend-close" onclick="document.getElementById('legend-overlay').classList.remove('open')">×</button>
+    </div>
+    <div class="legend-body">
+
+      <!-- ROW COLOURS -->
+      <div>
+        <div class="leg-section-title">Row Colours — What Each Means</div>
+
+        <div class="leg-row added">
+          <div class="leg-gutter">+</div>
+          <div class="leg-lineno">89</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name add">RouteGroup_LIN_ETH</span><span class="lx-tag">&gt;</span>
+            <span class="leg-desc">→ New element added in Version B. Does not exist in Version A.</span>
+          </div>
+        </div>
+
+        <div class="leg-row deleted">
+          <div class="leg-gutter">−</div>
+          <div class="leg-lineno">42</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name del">OLD-PARAM</span><span class="lx-tag">&gt;</span><span class="lx-val">: someValue</span>
+            <span class="leg-desc">→ Element removed in Version B. Only exists in Version A.</span>
+          </div>
+        </div>
+
+        <div class="leg-row modified">
+          <div class="leg-gutter">~</div>
+          <div class="leg-lineno">34</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name mod">INITIAL-DELAY-MAX-VALUE</span><span class="lx-tag">&gt;</span>
+            <span class="lx-val">: </span><span class="lx-old">0.5</span>
+            <span class="leg-desc">← old value (strikethrough = was this in Version A)</span>
+          </div>
+        </div>
+        <div class="leg-row modified">
+          <div class="leg-gutter">~</div>
+          <div class="leg-lineno">91</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name mod">INITIAL-DELAY-MAX-VALUE</span><span class="lx-tag">&gt;</span>
+            <span class="lx-val">: </span><span class="lx-new">0.9</span>
+            <span class="leg-desc">← new value (green = what it changed to in Version B)</span>
+          </div>
+        </div>
+
+        <div class="leg-row unchanged">
+          <div class="leg-gutter"></div>
+          <div class="leg-lineno" style="color:#bbb">17</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name">TTL</span><span class="lx-tag">&gt;</span><span class="lx-val">: 0xFFFFFF</span>
+            <span class="leg-desc">→ Identical in both files. No change.</span>
+          </div>
+        </div>
+
+        <div class="leg-row section">
+          <div class="leg-gutter" style="font-size:10px">▸</div>
+          <div class="leg-lineno">11</div>
+          <div class="leg-cell">
+            <span class="lx-tag">&lt;</span><span class="lx-name" style="color:#475569">AR-PACKAGE</span><span class="lx-tag">&gt;</span>
+            <span class="lx-sn">Communication</span>
+            <span style="font-size:9px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:3px;padding:0 5px;font-weight:600;margin-left:6px;">changes inside</span>
+            <span class="leg-desc">→ Container block. Badge shows it has changes inside.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNS EXPLAINED -->
+      <div>
+        <div class="leg-section-title">The 3 Columns in Each Panel</div>
+        <div style="display:flex;gap:0;border:1px solid #e5e7eb;border-radius:4px;overflow:hidden;font-family:'Consolas',monospace;font-size:12px;">
+          <div style="width:30px;background:#fef3c7;border-right:1px solid #fde68a;display:flex;align-items:center;justify-content:center;font-weight:700;color:#d97706;padding:10px 0;">~</div>
+          <div style="width:36px;background:#fffbeb;border-right:1px solid #fde68a;display:flex;align-items:center;justify-content:flex-end;padding-right:7px;font-size:11px;color:#d97706;padding:10px 7px 10px 0;">34</div>
+          <div style="flex:1;padding:10px;color:#374151;">
+            <span style="color:#6b7280">&lt;</span><span style="color:#92400e;font-weight:600">OFFER-CYCLIC-DELAY</span><span style="color:#6b7280">&gt;</span>: <span style="color:#16a34a">2.0</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:0;margin-top:8px;font-size:11px;color:#666;font-family:'Segoe UI',sans-serif;">
+          <div style="width:30px;text-align:center;">①</div>
+          <div style="width:36px;text-align:center;">②</div>
+          <div style="flex:1;padding-left:10px;">③</div>
+        </div>
+        <div style="display:flex;gap:0;margin-top:2px;font-size:11px;color:#555;font-family:'Segoe UI',sans-serif;line-height:1.6;">
+          <div style="width:30px;text-align:center;flex-shrink:0;color:#888">①</div>
+          <div style="flex:1;padding-left:4px;"><strong>Symbol</strong> — <code style="background:#f3f4f6;padding:1px 4px;border-radius:3px">+</code> added &nbsp; <code style="background:#f3f4f6;padding:1px 4px;border-radius:3px">−</code> deleted &nbsp; <code style="background:#f3f4f6;padding:1px 4px;border-radius:3px">~</code> modified &nbsp; blank = unchanged</div>
+        </div>
+        <div style="display:flex;gap:0;margin-top:4px;font-size:11px;color:#555;font-family:'Segoe UI',sans-serif;line-height:1.6;">
+          <div style="width:30px;text-align:center;flex-shrink:0;color:#888">②</div>
+          <div style="flex:1;padding-left:4px;"><strong>Line number</strong> — The actual line in that file where this element appears. Use this to jump directly to it in Beyond Compare or any text editor. Empty means the element does not exist on that side.</div>
+        </div>
+        <div style="display:flex;gap:0;margin-top:4px;font-size:11px;color:#555;font-family:'Segoe UI',sans-serif;line-height:1.6;">
+          <div style="width:30px;text-align:center;flex-shrink:0;color:#888">③</div>
+          <div style="flex:1;padding-left:4px;"><strong>Element content</strong> — The AUTOSAR tag name and its value. Modified rows show <span style="color:#dc2626;text-decoration:line-through">old value</span> on the left and <span style="color:#16a34a">new value</span> on the right.</div>
+        </div>
+      </div>
+
+      <!-- SIDE BY SIDE LAYOUT -->
+      <div>
+        <div class="leg-section-title">Side by Side Layout — How Rows Line Up</div>
+        <div class="leg-pair">
+          <div>
+            <div class="leg-pair-label">LEFT PANEL — Version A (old)</div>
+            <div class="leg-row modified" style="margin-bottom:4px">
+              <div class="leg-gutter">~</div><div class="leg-lineno">34</div>
+              <div class="leg-cell"><span class="lx-tag">&lt;</span><span class="lx-name mod">OFFER-CYCLIC-DELAY</span><span class="lx-tag">&gt;</span>: <span class="lx-old">1.0</span></div>
+            </div>
+            <div class="leg-row added" style="margin-bottom:4px">
+              <div class="leg-gutter" style="background:#dcfce7;color:transparent;border-right:1px solid #bbf7d0">+</div>
+              <div class="leg-lineno" style="background:#f0fdf4;border-right:1px solid #bbf7d0"></div>
+              <div class="leg-empty-cell">—</div>
+            </div>
+            <div class="leg-row unchanged">
+              <div class="leg-gutter"></div><div class="leg-lineno" style="color:#bbb">36</div>
+              <div class="leg-cell"><span class="lx-tag">&lt;</span><span class="lx-name">TTL</span><span class="lx-tag">&gt;</span>: <span class="lx-val">0xFFFFFF</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="leg-pair-label">RIGHT PANEL — Version B (new)</div>
+            <div class="leg-row modified" style="margin-bottom:4px">
+              <div class="leg-gutter">~</div><div class="leg-lineno">91</div>
+              <div class="leg-cell"><span class="lx-tag">&lt;</span><span class="lx-name mod">OFFER-CYCLIC-DELAY</span><span class="lx-tag">&gt;</span>: <span class="lx-new">2.0</span></div>
+            </div>
+            <div class="leg-row added" style="margin-bottom:4px">
+              <div class="leg-gutter">+</div><div class="leg-lineno">95</div>
+              <div class="leg-cell"><span class="lx-tag">&lt;</span><span class="lx-name add">RouteGroup_LIN_ETH</span><span class="lx-tag">&gt;</span></div>
+            </div>
+            <div class="leg-row unchanged">
+              <div class="leg-gutter"></div><div class="leg-lineno" style="color:#bbb">98</div>
+              <div class="leg-cell"><span class="lx-tag">&lt;</span><span class="lx-name">TTL</span><span class="lx-tag">&gt;</span>: <span class="lx-val">0xFFFFFF</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#666;line-height:1.7;margin-top:4px;">
+          Rows are matched by <strong>AUTOSAR path</strong>, not by line number — so even if an element moved from line 34 to line 91, it still lines up correctly across both panels.
+          When an element only exists on one side, the other panel shows <span style="color:#ddd;font-style:italic">—</span>.
+        </div>
+      </div>
+
+      <!-- WHAT IS IGNORED -->
+      <div>
+        <div class="leg-section-title">What Gets Ignored (and Why)</div>
+        <table class="ignore-table">
+          <tr><th>Ignored Item</th><th>Why It Is Ignored</th></tr>
+          <tr><td>UUID="aaa-111-bbb"</td><td>DaVinci auto-generates a new random UUID for every element on every export. It never carries logical meaning.</td></tr>
+          <tr><td>&lt;ADMIN-DATA&gt;</td><td>Contains tool version, author, export settings — changes on every save regardless of actual content changes.</td></tr>
+          <tr><td>&lt;DATE&gt;</td><td>Export timestamp. Always different between two versions.</td></tr>
+          <tr><td>&lt;REVISION-LABEL&gt;</td><td>Version label assigned by the tool, not by the engineer.</td></tr>
+          <tr><td>&lt;SDG&gt; / &lt;SD&gt;</td><td>DaVinci internal metadata. Not part of the AUTOSAR logical model.</td></tr>
+          <tr><td>Element order</td><td>DaVinci reorders elements on every export. The tool sorts both files alphabetically by SHORT-NAME before comparing, so order never matters.</td></tr>
+        </table>
+        <div style="font-size:11px;color:#888;margin-top:6px;">All of these can be toggled on/off using the checkboxes in the top bar.</div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div>
+        <div class="leg-section-title">How the Tool Finds Differences</div>
+        <div class="how-steps">
+          <div class="how-step">
+            <div class="how-num">1</div>
+            <div class="how-text"><strong>Parses both files into a tree</strong> — reads the XML structure into memory, not line by line.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">2</div>
+            <div class="how-text"><strong>Strips noise</strong> — removes ADMIN-DATA, UUIDs, timestamps before any comparison happens.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">3</div>
+            <div class="how-text"><strong>Assigns AUTOSAR path to every element</strong> — e.g. <code style="background:#f3f4f6;padding:1px 5px;border-radius:3px">/VehicleNetwork/Communication/ServiceInstance_HVAC/OFFER-CYCLIC-DELAY</code>. This is its stable identity regardless of line number.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">4</div>
+            <div class="how-text"><strong>Sorts children alphabetically</strong> — neutralises DaVinci reordering. Both files now have elements in the same order.</div>
+          </div>
+          <div class="how-step">
+            <div class="how-num">5</div>
+            <div class="how-text"><strong>Matches by path, compares values</strong> — same path in both files → compare the value. Only in one file → added or deleted.</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- SUMMARY BAR -->
+<div class="summary-bar">
+  <span class="summary-label">Summary</span>
+  <div class="stat-chip added">   <div class="stat-dot added"></div>    <span id="cnt-added">0</span> added</div>
+  <div class="stat-chip deleted"> <div class="stat-dot deleted"></div>  <span id="cnt-deleted">0</span> removed</div>
+  <div class="stat-chip modified"><div class="stat-dot modified"></div> <span id="cnt-modified">0</span> modified</div>
+  <div class="stat-chip unchanged"><div class="stat-dot unchanged"></div><span id="cnt-unchanged">0</span> unchanged</div>
+  <span class="diff-counter" id="diff-counter"></span>
+</div>
+
+<!-- PANELS -->
+<div class="panels-wrap" id="panels-wrap">
+
+  <!-- LEFT -->
+  <div class="panel" id="panel-left">
+    <div class="panel-header">
+      <span class="version-tag a">VERSION A</span>
+      <span class="file-label" id="label-a">No file loaded</span>
+      <span class="file-meta"  id="meta-a"></span>
+      <button class="upload-btn" onclick="document.getElementById('file-a').click()">Upload .arxml</button>
+      <input type="file" id="file-a" accept=".arxml,.xml" onchange="loadFile('a',this)">
+    </div>
+    <div class="panel-content" id="content-left" onscroll="syncScroll('left')">
+      <div class="empty-state" id="empty-left">
+        <div class="icon">📄</div>
+        <div class="etitle">Version A</div>
+        <div class="esub">Upload the baseline or older ARXML file</div>
+        <div class="drop-zone" id="dz-a" onclick="document.getElementById('file-a').click()">
+          <strong>Click or drag &amp; drop</strong>.arxml file here
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="panel" id="panel-right">
+    <div class="panel-header">
+      <span class="version-tag b">VERSION B</span>
+      <span class="file-label" id="label-b">No file loaded</span>
+      <span class="file-meta"  id="meta-b"></span>
+      <button class="upload-btn" onclick="document.getElementById('file-b').click()">Upload .arxml</button>
+      <input type="file" id="file-b" accept=".arxml,.xml" onchange="loadFile('b',this)">
+    </div>
+    <div class="panel-content" id="content-right" onscroll="syncScroll('right')">
+      <div class="empty-state" id="empty-right">
+        <div class="icon">📄</div>
+        <div class="etitle">Version B</div>
+        <div class="esub">Upload the updated or regenerated ARXML file</div>
+        <div class="drop-zone" id="dz-b" onclick="document.getElementById('file-b').click()">
+          <strong>Click or drag &amp; drop</strong>.arxml file here
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ────────────────────────────────────────────────────────────────────
+let fileA = null, fileB = null;
+let lineIndexA = {}, lineIndexB = {};
+let diffRows = [];
+let currentDiffIdx = -1;
+let scrollLock = false;
+let currentView = 'side';
+
+// ── FILE LOAD ────────────────────────────────────────────────────────────────
+function loadFile(side, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const data = { name: file.name, content: e.target.result, size: file.size };
+    if (side === 'a') {
+      fileA = data;
+      lineIndexA = buildLineIndex(e.target.result);
+      document.getElementById('label-a').textContent = file.name;
+      document.getElementById('meta-a').textContent  = fmtSize(file.size);
+      document.getElementById('empty-left').style.display = 'none';
+    } else {
+      fileB = data;
+      lineIndexB = buildLineIndex(e.target.result);
+      document.getElementById('label-b').textContent = file.name;
+      document.getElementById('meta-b').textContent  = fmtSize(file.size);
+      document.getElementById('empty-right').style.display = 'none';
+    }
+    if (fileA && fileB) runDiff();
+  };
+  reader.readAsText(file);
+}
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+// ── XML PARSE & TREE BUILD ───────────────────────────────────────────────────
+const SKIP_TAGS = new Set([
+  'ADMIN-DATA','SDG','SD','DOC-REVISIONS','DOC-REVISION',
+  'REVISION-LABEL','ISSUED-BY','DATE','USED-LANGUAGES','L-10','SDGS'
+]);
+
+function parseXML(str) {
+  const doc = new DOMParser().parseFromString(str, 'application/xml');
+  const err = doc.querySelector('parsererror');
+  if (err) throw new Error('XML parse error');
+  return doc;
+}
+
+function getShortName(el) {
+  for (const c of el.children)
+    if (c.tagName === 'SHORT-NAME') return c.textContent.trim();
+  return null;
+}
+
+// Build a map: AUTOSAR path → line number in the raw XML string
+// We scan the raw text line by line and track open tags + SHORT-NAMEs
+function buildLineIndex(rawText) {
+  const lines = rawText.split('\n');
+  const index = {};           // path → line number (1-based)
+  const stack = [];           // current path segments
+  let pendingTag = null;      // tag opened but SHORT-NAME not yet seen
+  let pendingLine = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = i + 1;
+    const line = lines[i];
+
+    // Match opening tags (simple, handles one tag per line which DaVinci does)
+    const openMatch = line.match(/<([A-Z][A-Z0-9\-]*)[\s>]/);
+    const closeMatch = line.match(/<\/([A-Z][A-Z0-9\-]*)>/);
+    const snMatch = line.match(/<SHORT-NAME>([^<]+)<\/SHORT-NAME>/);
+    const selfClose = line.match(/<([A-Z][A-Z0-9\-]*)[^>]*\/>/);
+
+    if (snMatch && pendingTag) {
+      // We now know the SHORT-NAME of the pending container
+      const sn = snMatch[1].trim();
+      // Replace the last stack segment (was the tag) with the SHORT-NAME keyed path
+      if (stack.length > 0) stack[stack.length - 1] = sn;
+      const path = '/' + stack.join('/');
+      index[path] = pendingLine;
+      pendingTag = null;
+      pendingLine = null;
+    }
+
+    if (openMatch && !snMatch) {
+      const tag = openMatch[1];
+      const skipTags = new Set(['ADMIN-DATA','SDG','SD','DOC-REVISIONS','DOC-REVISION','REVISION-LABEL','ISSUED-BY','DATE','USED-LANGUAGES','L-10','SDGS']);
+      // Only track structural container tags (uppercase multi-char, not leaf values on same line)
+      const isLeaf = line.includes('</' + tag + '>');  // opens and closes on same line
+      if (!isLeaf && !skipTags.has(tag)) {
+        stack.push(tag);  // placeholder, may be replaced by SHORT-NAME
+        pendingTag = tag;
+        pendingLine = ln;
+        // Record by tag path too in case no SHORT-NAME
+        const path = '/' + stack.join('/');
+        index[path] = ln;
+      } else if (isLeaf) {
+        // Leaf element on single line — record it under current path
+        const parentPath = '/' + stack.join('/');
+        index[parentPath + '/' + tag] = ln;
+      }
+    }
+
+    if (closeMatch) {
+      const tag = closeMatch[1];
+      const skipTags = new Set(['ADMIN-DATA','SDG','SD','DOC-REVISIONS','DOC-REVISION','REVISION-LABEL','ISSUED-BY','DATE','USED-LANGUAGES','L-10','SDGS']);
+      if (!skipTags.has(tag) && stack.length > 0) {
+        // Pop if top matches
+        if (stack[stack.length - 1] === tag || true) {
+          stack.pop();
+          pendingTag = null;
+        }
+      }
+    }
+  }
+
+  return index;
+}
+
+function buildTree(el, path, skipAdmin, skipUUID, lineIdx) {
+  const tag = el.tagName;
+  if (!tag) return null;
+  if (skipAdmin && SKIP_TAGS.has(tag)) return null;
+
+  const sn     = getShortName(el);
+  const myPath = sn ? path + '/' + sn : path + '/' + tag;
+  const lineNo = lineIdx ? (lineIdx[myPath] || lineIdx[path + '/' + tag] || null) : null;
+
+  let textVal = null;
+  if (el.children.length === 0) {
+    textVal = el.textContent.trim();
+  }
+
+  const children = [];
+  for (const c of el.children) {
+    const node = buildTree(c, myPath, skipAdmin, skipUUID, lineIdx);
+    if (node) children.push(node);
+  }
+
+  // Sort children for stable comparison regardless of DaVinci export order
+  children.sort((a, b) => (a.shortName || a.tag).localeCompare(b.shortName || b.tag));
+
+  return { tag, shortName: sn, path: myPath, text: textVal, children, lineNo };
+}
+
+function leafMap(node, out = {}, pfx = '') {
+  if (node.text !== null && node.children.length === 0)
+    out[pfx + node.tag] = node.text;
+  for (const c of node.children) leafMap(c, out, pfx + node.tag + '/');
+  return out;
+}
+
+function childKey(n) { return (n.shortName || '') + '::' + n.tag; }
+
+// ── DIFF ENGINE ──────────────────────────────────────────────────────────────
+function diffNodes(a, b, depth, rows, ignoreWS) {
+  if (!a || !b) return;
+
+  const mapA = {}, mapB = {};
+  for (const c of a.children) mapA[childKey(c)] = c;
+  for (const c of b.children) mapB[childKey(c)] = c;
+
+  const keys = [...new Set([...Object.keys(mapA), ...Object.keys(mapB)])].sort();
+
+  for (const k of keys) {
+    const ca = mapA[k], cb = mapB[k];
+
+    if (ca && cb) {
+      if (ca.children.length === 0 && cb.children.length === 0) {
+        // Leaf comparison
+        const va = ignoreWS ? ca.text.replace(/\s+/g,' ').trim() : ca.text;
+        const vb = ignoreWS ? cb.text.replace(/\s+/g,' ').trim() : cb.text;
+        rows.push({ type: va === vb ? 'unchanged' : 'modified', tag: ca.tag, shortName: ca.shortName, path: ca.path, depth, valueA: va, valueB: vb, lineNoA: ca.lineNo, lineNoB: cb.lineNo });
+      } else {
+        // Container — check if it has any inner changes
+        const lmA = JSON.stringify(leafMap(ca));
+        const lmB = JSON.stringify(leafMap(cb));
+        const hasChanges = (ignoreWS ? lmA.replace(/\s+/g,' ') : lmA) !== (ignoreWS ? lmB.replace(/\s+/g,' ') : lmB);
+        rows.push({ type: 'section', tag: ca.tag, shortName: ca.shortName, path: ca.path, depth, hasChanges, lineNoA: ca.lineNo, lineNoB: cb.lineNo });
+        diffNodes(ca, cb, depth + 1, rows, ignoreWS);
+      }
+    } else if (ca) {
+      pushSubtree(ca, 'deleted', depth, rows);
+    } else {
+      pushSubtree(cb, 'added', depth, rows);
+    }
+  }
+}
+
+function pushSubtree(node, type, depth, rows) {
+  if (node.children.length === 0) {
+    rows.push({ type, tag: node.tag, shortName: node.shortName, path: node.path, depth,
+      valueA: type === 'deleted' ? node.text : null,
+      valueB: type === 'added'   ? node.text : null,
+      lineNoA: type === 'deleted' ? node.lineNo : null,
+      lineNoB: type === 'added'   ? node.lineNo : null });
+  } else {
+    rows.push({ type, tag: node.tag, shortName: node.shortName, path: node.path, depth, isBlock: true,
+      lineNoA: type === 'deleted' ? node.lineNo : null,
+      lineNoB: type === 'added'   ? node.lineNo : null });
+    for (const c of node.children) pushSubtree(c, type, depth + 1, rows);
+  }
+}
+
+// ── MAIN RUN ─────────────────────────────────────────────────────────────────
+function runDiff() {
+  if (!fileA || !fileB) return;
+
+  const skipAdmin = document.getElementById('opt-admin').checked;
+  const skipUUID  = document.getElementById('opt-uuid').checked;
+  const ignoreWS  = document.getElementById('opt-ws').checked;
+  const hideUnch  = document.getElementById('opt-hide').checked;
+
+  let docA, docB;
+  try { docA = parseXML(fileA.content); docB = parseXML(fileB.content); }
+  catch(e) { alert('XML parse error: ' + e.message); return; }
+
+  const rootA = buildTree(docA.documentElement, '', skipAdmin, skipUUID, lineIndexA);
+  const rootB = buildTree(docB.documentElement, '', skipAdmin, skipUUID, lineIndexB);
+
+  diffRows = [];
+  diffNodes(rootA, rootB, 0, diffRows, ignoreWS);
+
+  // Stats
+  let added = 0, deleted = 0, modified = 0, unchanged = 0;
+  for (const r of diffRows) {
+    if      (r.type === 'added')     added++;
+    else if (r.type === 'deleted')   deleted++;
+    else if (r.type === 'modified')  modified++;
+    else if (r.type === 'unchanged') unchanged++;
+  }
+  document.getElementById('cnt-added').textContent     = added;
+  document.getElementById('cnt-deleted').textContent   = deleted;
+  document.getElementById('cnt-modified').textContent  = modified;
+  document.getElementById('cnt-unchanged').textContent = unchanged;
+
+  const total = added + deleted + modified;
+  document.getElementById('diff-counter').textContent =
+    total > 0 ? total + ' logical difference' + (total > 1 ? 's' : '') + ' found'
+              : (fileA && fileB ? 'Files are logically identical' : '');
+
+  currentDiffIdx = -1;
+  renderDiff(hideUnch);
+  updateNav();
+}
+
+// ── RENDERER ─────────────────────────────────────────────────────────────────
+function renderDiff(hideUnch) {
+  const leftEl  = document.getElementById('content-left');
+  const rightEl = document.getElementById('content-right');
+  let leftHTML = '', rightHTML = '';
+  let di = 0;
+
+  function ln(num) {
+    return `<div class="lineno">${num !== null && num !== undefined ? num : ''}</div>`;
+  }
+
+  for (const row of diffRows) {
+    if (hideUnch && row.type === 'unchanged') continue;
+
+    if (row.type === 'section') {
+      const badge = row.hasChanges ? '<span class="has-change-badge">changes inside</span>' : '';
+      const nameHtml = row.shortName
+        ? `<span class="xml-tag">&lt;</span><span class="xml-name">${x(row.tag)}</span><span class="xml-tag">&gt;</span><span class="xml-sn">${x(row.shortName)}</span>`
+        : `<span class="xml-tag">&lt;</span><span class="xml-name">${x(row.tag)}</span><span class="xml-tag">&gt;</span>`;
+      const leftRow = `<div class="diff-row section">
+        <div class="gutter" style="color:#94a3b8;border-color:#e2e8f0">▸</div>
+        ${ln(row.lineNoA)}
+        <div class="cell"><span class="section-label">${nameHtml} ${badge}<span class="section-path">${x(row.path)}</span></span></div>
+      </div>`;
+      const rightRow = `<div class="diff-row section">
+        <div class="gutter" style="color:#94a3b8;border-color:#e2e8f0">▸</div>
+        ${ln(row.lineNoB)}
+        <div class="cell"><span class="section-label">${nameHtml} ${badge}<span class="section-path">${x(row.path)}</span></span></div>
+      </div>`;
+      leftHTML  += leftRow;
+      rightHTML += rightRow;
+      continue;
+    }
+
+    const isDiff = row.type !== 'unchanged';
+    const da = isDiff ? `data-diff="${di}"` : '';
+    const pad = 8 + row.depth * 14;
+
+    if (row.type === 'unchanged') {
+      const name = x(row.shortName || row.tag);
+      const val = row.valueA !== null ? `: <span class="xml-val">${x(row.valueA)}</span>` : '';
+      const leftRow = `<div class="diff-row unchanged" ${da}>
+        <div class="gutter"></div>
+        ${ln(row.lineNoA)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>${val}</div>
+      </div>`;
+      const rightRow = `<div class="diff-row unchanged" ${da}>
+        <div class="gutter"></div>
+        ${ln(row.lineNoB)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>${val}</div>
+      </div>`;
+      leftHTML  += leftRow;
+      rightHTML += rightRow;
+    }
+
+    else if (row.type === 'modified') {
+      const name = x(row.shortName || row.tag);
+      leftHTML  += `<div class="diff-row modified" ${da}>
+        <div class="gutter">~</div>
+        ${ln(row.lineNoA)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>: <span class="xml-val old">${x(row.valueA)}</span></div>
+      </div>`;
+      rightHTML += `<div class="diff-row modified" ${da}>
+        <div class="gutter">~</div>
+        ${ln(row.lineNoB)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>: <span class="xml-val new">${x(row.valueB)}</span></div>
+      </div>`;
+      di++;
+    }
+
+    else if (row.type === 'added') {
+      const name = x(row.shortName || row.tag);
+      const val  = row.valueB !== null ? `: <span class="xml-val new">${x(row.valueB)}</span>` : (row.isBlock ? ' <span style="font-size:10px;color:#aaa">[block]</span>' : '');
+      leftHTML  += `<div class="diff-row added" ${da}>
+        <div class="gutter" style="color:transparent;background:#dcfce7;border-color:#bbf7d0">+</div>
+        <div class="lineno" style="background:#dcfce7;border-color:#bbf7d0"></div>
+        <div class="cell empty-cell" style="padding-left:${pad}px">—</div>
+      </div>`;
+      rightHTML += `<div class="diff-row added" ${da}>
+        <div class="gutter">+</div>
+        ${ln(row.lineNoB)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>${val}</div>
+      </div>`;
+      di++;
+    }
+
+    else if (row.type === 'deleted') {
+      const name = x(row.shortName || row.tag);
+      const val  = row.valueA !== null ? `: <span class="xml-val old">${x(row.valueA)}</span>` : (row.isBlock ? ' <span style="font-size:10px;color:#aaa">[block]</span>' : '');
+      leftHTML  += `<div class="diff-row deleted" ${da}>
+        <div class="gutter">−</div>
+        ${ln(row.lineNoA)}
+        <div class="cell" style="padding-left:${pad}px"><span class="xml-tag">&lt;</span><span class="xml-name">${name}</span><span class="xml-tag">&gt;</span>${val}</div>
+      </div>`;
+      rightHTML += `<div class="diff-row deleted" ${da}>
+        <div class="gutter" style="color:transparent;background:#fee2e2;border-color:#fecaca">−</div>
+        <div class="lineno" style="background:#fee2e2;border-color:#fecaca"></div>
+        <div class="cell empty-cell" style="padding-left:${pad}px">—</div>
+      </div>`;
+      di++;
+    }
+  }
+
+  if (!leftHTML)  leftHTML  = '<div class="no-diff">No differences to show</div>';
+  if (!rightHTML) rightHTML = '<div class="no-diff">No differences to show</div>';
+
+  leftEl.innerHTML  = leftHTML;
+  rightEl.innerHTML = rightHTML;
+}
+
+function x(s) {
+  if (s === null || s === undefined) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+function navigate(dir) {
+  const all = document.querySelectorAll('[data-diff]');
+  if (!all.length) return;
+  const max = parseInt(all[all.length - 1].getAttribute('data-diff'));
+  currentDiffIdx = Math.max(0, Math.min(max, currentDiffIdx + dir));
+
+  document.querySelectorAll('.current-diff').forEach(el => el.classList.remove('current-diff'));
+  document.querySelectorAll(`[data-diff="${currentDiffIdx}"]`).forEach(el => {
+    el.classList.add('current-diff');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  const total = document.getElementById('cnt-added').textContent * 1
+              + document.getElementById('cnt-deleted').textContent * 1
+              + document.getElementById('cnt-modified').textContent * 1;
+  document.getElementById('diff-counter').textContent = `Diff ${currentDiffIdx + 1} of ${max + 1}`;
+  updateNav();
+}
+
+function updateNav() {
+  const all = document.querySelectorAll('[data-diff]');
+  const max = all.length ? parseInt(all[all.length-1].getAttribute('data-diff')) : -1;
+  document.getElementById('btn-prev').disabled = currentDiffIdx <= 0;
+  document.getElementById('btn-next').disabled = max < 0 || currentDiffIdx >= max;
+}
+
+// ── SCROLL SYNC ───────────────────────────────────────────────────────────────
+function syncScroll(from) {
+  if (scrollLock) return;
+  scrollLock = true;
+  const L = document.getElementById('content-left');
+  const R = document.getElementById('content-right');
+  if (from === 'left') { R.scrollTop = L.scrollTop; R.scrollLeft = L.scrollLeft; }
+  else                 { L.scrollTop = R.scrollTop; L.scrollLeft = R.scrollLeft; }
+  setTimeout(() => scrollLock = false, 16);
+}
+
+// ── VIEW MODE ─────────────────────────────────────────────────────────────────
+function setView(v) {
+  currentView = v;
+  document.getElementById('btn-side').classList.toggle('active', v === 'side');
+  document.getElementById('btn-unified').classList.toggle('active', v === 'unified');
+  document.getElementById('panel-right').classList.toggle('hidden', v === 'unified');
+}
+
+// ── DRAG & DROP ───────────────────────────────────────────────────────────────
+function setupDrop(zoneId, contentId, side) {
+  [zoneId, contentId].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('dragover',  e => { e.preventDefault(); document.getElementById(zoneId).classList.add('dragover'); });
+    el.addEventListener('dragleave', ()=> document.getElementById(zoneId).classList.remove('dragover'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      document.getElementById(zoneId).classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const data = { name: file.name, content: ev.target.result, size: file.size };
+        if (side === 'a') {
+          fileA = data;
+          lineIndexA = buildLineIndex(ev.target.result);
+          document.getElementById('label-a').textContent = file.name;
+          document.getElementById('meta-a').textContent  = fmtSize(file.size);
+          document.getElementById('empty-left').style.display = 'none';
+        } else {
+          fileB = data;
+          lineIndexB = buildLineIndex(ev.target.result);
+          document.getElementById('label-b').textContent = file.name;
+          document.getElementById('meta-b').textContent  = fmtSize(file.size);
+          document.getElementById('empty-right').style.display = 'none';
+        }
+        if (fileA && fileB) runDiff();
+      };
+      reader.readAsText(file);
+    });
+  });
+}
+
+setupDrop('dz-a', 'content-left',  'a');
+setupDrop('dz-b', 'content-right', 'b');
+
+// ── KEYBOARD ──────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'n' || e.key === 'N') navigate(1);
+  if (e.key === 'p' || e.key === 'P') navigate(-1);
+});
+</script>
+</body>
+</html>
